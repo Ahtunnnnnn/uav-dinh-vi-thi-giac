@@ -1,0 +1,26 @@
+--- a/src/modules/ekf2/EKF/estimator_interface.cpp
++++ b/src/modules/ekf2/EKF/estimator_interface.cpp
+@@ -577,19 +577,21 @@
+ #if defined(CONFIG_EKF2_EXTERNAL_VISION)
+ 	if (_params.ev_ctrl > 0) {
+ 		max_time_delay_ms = math::max(_params.ev_delay_ms, max_time_delay_ms);
++		// UAV_EV_BUFFER_FLOOR_300MS: retain IMU history for timestamped EV transport jitter.
++		max_time_delay_ms = math::max(300.f, max_time_delay_ms);
+ 	}
+ #endif // CONFIG_EKF2_EXTERNAL_VISION
+ 
+ 	const float filter_update_period_ms = _params.filter_update_interval_us / 1000.f;
+ 
+ 	// calculate the IMU buffer length required to accomodate the maximum delay with some allowance for jitter
+-	_imu_buffer_length = math::max(2, (int)ceilf(max_time_delay_ms / filter_update_period_ms));
++	_imu_buffer_length = math::min(255, math::max(2, (int)ceilf(max_time_delay_ms / filter_update_period_ms)));
+ 
+ 	// set the observation buffer length to handle the minimum time of arrival between observations in combination
+ 	// with the worst case delay from current time to ekf fusion time
+ 	// allow for worst case 50% extension of the ekf fusion time horizon delay due to timing jitter
+ 	const float ekf_delay_ms = max_time_delay_ms * 1.5f;
+-	_obs_buffer_length = roundf(ekf_delay_ms / filter_update_period_ms);
++	_obs_buffer_length = math::min((int)roundf(ekf_delay_ms / filter_update_period_ms), (int)_imu_buffer_length);
+ 
+ 	// limit to be no longer than the IMU buffer (we can't process data faster than the EKF prediction rate)
+ 	_obs_buffer_length = math::min(_obs_buffer_length, _imu_buffer_length);
